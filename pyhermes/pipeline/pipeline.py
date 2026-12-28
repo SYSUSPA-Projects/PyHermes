@@ -1,10 +1,43 @@
+import copy
 import pickle
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
 
 from pyhermes.param.logbase import configure_mpi_logging, setup_logger
 from pyhermes.param.parambase import ParamBase
 from pyhermes.utils import func_util
 from pyhermes.utils.mpi_util import MPI
 from pyhermes.utils.runtime import configure
+
+
+def _local_task_params(params):
+    """Take an isolated snapshot without round-tripping through MPI or pickle."""
+    from pyhermes.io import SFCField
+
+    # Keep shared inputs shared *within* the snapshot, including two vertices
+    # referring to one field. A communicator is a handle, not task data.
+    memo = {id(MPI.COMM_WORLD): MPI.COMM_WORLD}
+    threads = max(1, int(params.get("threads") or 1))
+    if threads > 1:
+        for value in params.values():
+            array = value.epsilon if isinstance(value, SFCField) else value
+            if type(array) is not np.ndarray or id(array) in memo:
+                continue
+            if not array.flags.c_contiguous or array.dtype.hasobject:
+                continue
+            # Limit thread startup and memory contention. Small, strided and
+            # object arrays use the regular deepcopy implementation below.
+            workers = min(threads, 16, array.nbytes // (16 << 20))
+            if workers < 2:
+                continue
+            target = np.empty_like(array)
+            src = np.array_split(array.ravel(), workers)
+            dst = np.array_split(target.ravel(), workers)
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(np.copyto, dst, src))
+            memo[id(array)] = target
+    return copy.deepcopy(params, memo)
 
 
 class TaskBase(object):
@@ -19,8 +52,8 @@ class TaskBase(object):
         configure_mpi_logging(rank=self.rank, size=self.size)
         # Set new style logging, added by dingding, 20231113
         self.logger = setup_logger(__name__, self.__class__.__name__)
-        params_serialized = None
-        # Here we handle the input & default params in rank 0
+        params = None
+        # Merge with the defaults on rank zero.
         if self.rank == 0:
             # Create an instance of ParamBase
             param_base_instance = ParamBase()
@@ -39,13 +72,18 @@ class TaskBase(object):
                 new_dict=_params_task_user,
                 section=_task_name
                 )
-            _params_task_user[_task_name]=_params_task_default[_task_name]
-            _task_params = _params_task_user[_task_name]
-            params_serialized = pickle.dumps(_task_params)
-        # Setup parameters
-        params_serialized = self.comm.bcast(params_serialized, root=0)
-        self.task_params = pickle.loads(params_serialized)
-        self.comm.Barrier()
+            params = _params_task_default[_task_name]
+
+        if self.size == 1:
+            self.task_params = _local_task_params(params)
+        else:
+            params_serialized = None
+            if self.rank == 0:
+                param_task[self.task_name] = params
+                params_serialized = pickle.dumps(params)
+            params_serialized = self.comm.bcast(params_serialized, root=0)
+            self.task_params = pickle.loads(params_serialized)
+            self.comm.Barrier()
         self.threads = self.task_params.get('threads', None)
 
     def sync_runtime_options(self, context=None, blank_line=False):

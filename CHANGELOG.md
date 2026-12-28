@@ -7,6 +7,9 @@
 - Match MPI slab assignment to the projection stencil, validate box coordinates
   and slab width, and preserve coordinate precision during MPI transfer and
   in new particle companions.
+- Skip parameter serialization and broadcast when constructing tasks on
+  one MPI rank. Constructors retain independent copies of input arrays and
+  fields, including shared fields used at multiple vertices.
 - Document how to keep snapshot order when sampling particles with the
   existing [projection API](docs/get_start/sfc_projection/sfc_projection.rst).
 

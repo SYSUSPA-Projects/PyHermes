@@ -14,6 +14,14 @@ The input API is unchanged. The
 :doc:`projection guide </get_start/sfc_projection/sfc_projection>` shows how
 to preserve snapshot order when drawing a random subset with NumPy.
 
+On a single rank, task constructors skip the parameter pickle and MPI
+broadcast. They keep an independent snapshot of arrays, field objects and
+configuration. Passing one field to multiple vertices copies it once.
+Large contiguous arrays can be copied in parallel within the task's
+thread budget. The caller's single-rank configuration dictionary stays
+unchanged. Inspect the task's ``task_params`` for the merged defaults.
+Multi-rank jobs continue to distribute parameters from rank zero.
+
 MPI uses double precision to assign slabs, matching the projection stencil.
 MPI transfers and newly saved companion files preserve the coordinate dtype
 received by the projector. A companion made from double-precision positions

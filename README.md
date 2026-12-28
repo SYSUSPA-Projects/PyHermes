@@ -44,13 +44,19 @@ for every configuration.
 - weighted fields, velocity derivatives, Poisson potential, acceleration, and
   density-dependent marks.
 
-### Threaded SFC projection in 1.2.1 (unreleased)
+### Threaded projection and in-memory inputs in 1.2.1 (unreleased)
 
 Set `threads` on `SFCProjection` to use multiple CPU threads per MPI rank.
 The default is one thread. When subsampling a snapshot, sort the selected
 row indices before gathering positions, weights and marks to preserve file
 order. See the [projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
 for a NumPy example and guidance on when this can help.
+
+With a single MPI rank, including installations without MPI, tasks now
+copy constructor inputs locally and skip the parameter broadcast. Large
+contiguous particle arrays and coefficient grids can use the requested
+threads for the copy. You can keep passing arrays and fields in the
+existing parameter dictionary.
 
 ### Optional spectral 2PCF computation
 
