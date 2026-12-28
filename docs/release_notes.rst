@@ -77,21 +77,23 @@ The table shows the results for **100 million particles**.
      - 3.83×
 
 .. figure:: _static/paper/PyHermes_1.2.1_Fig19.png
-   :alt: Identical two-point functions at fixed resolution and lower run times with 1.2.1 at all four sample sizes.
+   :alt: Identical two-point functions and shorter runtimes with PyHermes 1.2.1. The right panel also shows published timings for pycorr and TreeCorr.
    :width: 100%
 
    The left panels show the correlation functions at two sample sizes.
    At each resolution the curves for both versions coincide. In the
    right panel, dashed lines with squares show 1.2.0 and solid lines
-   with circles show 1.2.1. We timed both versions in this comparison.
+   with filled circles show 1.2.1. The orange and green curves reproduce
+   the pycorr/Corrfunc and TreeCorr timings from Figure 19. Only the
+   two PyHermes versions were timed together in this rerun.
 
-For each measurement we passed particle positions and the projected
+For each PyHermes measurement we passed particle positions and the projected
 field through the usual task dictionaries. We used ``db2`` and the
 spectral two-point estimator with one shared forward FFT for 31 thick
 shells from 5 to 150 h⁻¹ Mpc. All 1,488 correlation values across the
 48 runs matched the Figure 19 reference data exactly.
 
-Each run started in a fresh process. Timing includes task construction,
+Each PyHermes run started in a fresh process. Timing includes task construction,
 projection and correlation, excluding warm-up and file I/O. Times are
 medians of three runs per version. Speedups are medians of the three
 within-pair time ratios, so they can differ from ratios of the displayed
