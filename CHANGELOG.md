@@ -2,16 +2,32 @@
 
 ## 1.2.1 - Unreleased
 
-- Parallelize SFC projection within each MPI rank while retaining catalogue
-  order within each cell. One thread keeps the serial implementation.
-- Match MPI slab assignment to the projection stencil, validate box coordinates
-  and slab width, and preserve coordinate precision during MPI transfer and
-  in new particle companions.
+### Faster projection and task setup
+
+- Use the existing `SFCProjection.threads` setting to accumulate
+  scaling-function coefficients in parallel on each MPI rank. Threads
+  write disjoint regions of one grid and preserve catalogue order in
+  each cell. The default is still one thread.
 - Skip parameter serialization and broadcast when constructing tasks on
-  one MPI rank. Constructors retain independent copies of input arrays and
-  fields, including shared fields used at multiple vertices.
-- Document how to keep snapshot order when sampling particles with the
-  existing [projection API](docs/get_start/sfc_projection/sfc_projection.rst).
+  a single rank, including installations without MPI. Each task keeps an
+  independent copy of its inputs. Passing the same field to multiple
+  vertices in one task copies it once.
+
+### Precision and compatibility
+
+- Use double precision for MPI slab assignment and preserve the input
+  coordinate dtype in MPI transfers and newly saved particle companions.
+  Existing companions remain readable. Regenerate a companion from the
+  original catalogue if you need to recover previously rounded positions.
+- Check coordinates and slab widths before projection. Wrap periodic
+  coordinates into `[0, box_size)` and use fewer ranks if the wavelet
+  support is too wide for a slab.
+- Single-rank constructors leave the caller's parameter dictionary
+  unchanged. Read the merged configuration from `task.task_params`.
+
+See the [release notes](docs/release_notes.rst) for a measured comparison
+with 1.2.0 and the [projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
+for thread settings and optional subsampling in snapshot order.
 
 ## 1.2.0 - 2026-10-20
 

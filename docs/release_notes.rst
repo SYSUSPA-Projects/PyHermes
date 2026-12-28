@@ -4,29 +4,124 @@ Release notes and migration
 Version 1.2.1 (unreleased)
 --------------------------
 
-``SFCProjection`` now uses the requested Numba threads to accumulate
-coefficients on each MPI rank. The default remains one thread. The
-projector checks the box bounds and slab width before it writes the grid.
-Wrap periodic input into ``[0, box_size)`` and reduce the number of ranks
-if a slab is too narrow for the chosen wavelet.
+PyHermes 1.2.1 speeds up two stages of a catalogue measurement. It
+parallelizes the projection of particles onto the scaling-function grid
+and reduces the cost of passing arrays and fields to tasks on a single
+MPI rank. The estimators and their default settings are unchanged.
 
-The input API is unchanged. The
-:doc:`projection guide </get_start/sfc_projection/sfc_projection>` shows how
-to preserve snapshot order when drawing a random subset with NumPy.
+Using the faster path
+~~~~~~~~~~~~~~~~~~~~~
 
-On a single rank, task constructors skip the parameter pickle and MPI
-broadcast. They keep an independent snapshot of arrays, field objects and
-configuration. Passing one field to multiple vertices copies it once.
-Large contiguous arrays can be copied in parallel within the task's
-thread budget. The caller's single-rank configuration dictionary stays
-unchanged. Inspect the task's ``task_params`` for the merged defaults.
-Multi-rank jobs continue to distribute parameters from rank zero.
+Set ``threads`` on ``SFCProjection`` to the number of CPU cores available
+to each rank. For example, with 16 cores allocated to one process and
+a NumPy array ``positions`` of shape ``(N, 3)`` in a periodic box of
+side 1000, use
 
-MPI uses double precision to assign slabs, matching the projection stencil.
-MPI transfers and newly saved companion files preserve the coordinate dtype
-received by the projector. A companion made from double-precision positions
-can therefore be larger. Old companions remain readable. Recreate an old
-companion from its source if rounding affected a particle-centred calculation.
+.. code-block:: python
+
+   from pyhermes.base import SFCProjection
+
+   task = SFCProjection({"SFCProjection": {
+       "particle_pos": positions,
+       "box_size": 1000.0,
+       "J": 8,
+       "threads": 16,
+   }})
+   field = task.run(save_result=False)
+
+The default of one thread keeps the serial projection. With multiple
+threads, each worker writes to its own region of the grid. Contributions
+to a given cell retain catalogue order. Workers share the grid, so the
+memory cost of the grid does not multiply with the thread count.
+If you set ``NUMBA_NUM_THREADS``, allow at least the requested number of
+threads per rank. See the :doc:`projection guide </get_start/sfc_projection/sfc_projection>`
+for MPI sizing and tips on preserving file order when subsampling.
+
+On a single rank, including an installation without MPI, constructors
+now copy inputs locally. This removes the serialization and broadcast
+of task parameters. Passing the same field to two vertices in one task
+makes one independent copy. Large contiguous arrays and coefficient
+grids can use multiple threads for this copy. Editing the original arrays
+does not change the task's inputs. Multi-rank jobs still distribute
+task parameters from rank zero.
+
+When you pass a NumPy array as ``particle_pos`` or a field as ``sfc_field``,
+the parameter reader may log a ``Type mismatch`` warning. It compares the
+object with the type of the default placeholder. Both inputs are supported.
+Check the array shape and confirm the particle count in the task log.
+
+Performance on the Figure 19 samples
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+We repeated the isotropic two-point measurement on the four Quijote
+dark-matter samples used in Figure 19 of the
+`HERMES paper <https://arxiv.org/abs/2607.23494>`_. We reconstructed the
+task settings from the original benchmark configuration. Both versions
+ran on the same 16 physical cores of an AMD EPYC 9754 with one MPI rank.
+The table shows the results for **100 million particles**.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Resolution
+     - 1.2.0
+     - 1.2.1
+     - Paired speedup
+   * - J = 8
+     - 21.30 s
+     - 5.26 s
+     - 4.20×
+   * - J = 9
+     - 28.53 s
+     - 7.44 s
+     - 3.83×
+
+.. figure:: _static/paper/PyHermes_1.2.1_Fig19.png
+   :alt: Identical two-point functions at fixed resolution and lower run times with 1.2.1 at all four sample sizes.
+   :width: 100%
+
+   The left panels show the correlation functions at two sample sizes.
+   At each resolution the curves for both versions coincide. In the
+   right panel, dashed lines with squares show 1.2.0 and solid lines
+   with circles show 1.2.1. We timed both versions in this comparison.
+
+For each measurement we passed particle positions and the projected
+field through the usual task dictionaries. We used ``db2`` and the
+spectral two-point estimator with one shared forward FFT for 31 thick
+shells from 5 to 150 h⁻¹ Mpc. All 1,488 correlation values across the
+48 runs matched the Figure 19 reference data exactly.
+
+Each run started in a fresh process. Timing includes task construction,
+projection and correlation, excluding warm-up and file I/O. Times are
+medians of three runs per version. Speedups are medians of the three
+within-pair time ratios, so they can differ from ratios of the displayed
+times. The gains include both optimizations and depend on catalogue
+order, resolution and hardware.
+
+Upgrading from 1.2.0
+~~~~~~~~~~~~~~~~~~~~
+
+* **Task configuration.** Existing constructor calls and YAML keys still
+  work. Single-rank constructors leave the supplied dictionary unchanged.
+  To inspect the configuration with defaults applied, read
+  ``task.task_params`` after construction.
+* **Periodic coordinates.** Projection checks the box bounds before
+  writing the grid. For a periodic catalogue with a zero origin, wrap
+  out-of-range coordinates with ``positions % box_size`` so each
+  coordinate lies in ``[0, box_size)``. Each MPI slab must span at least
+  ``phi_support - 1`` cells along x. If it is narrower, reduce the
+  number of ranks to a suitable power of two.
+* **Particle positions.** MPI slab assignment now uses the same
+  double-precision cell calculation as the projection stencil. MPI
+  transfers and newly saved particle companion files preserve the
+  coordinate dtype received by the projector. A companion storing
+  double-precision positions can therefore be larger.
+* **Existing results.** Threading alone does not require rerunning
+  valid measurements. Older companions remain readable. If an older
+  companion rounded positions that matter to a particle-centred
+  calculation, regenerate it from the original catalogue. If earlier
+  MPI runs may have assigned particles near slab boundaries incorrectly,
+  repeat those projections and their dependent measurements.
 
 Version 1.2.0 (2026-10-20)
 --------------------------

@@ -44,26 +44,19 @@ for every configuration.
 - weighted fields, velocity derivatives, Poisson potential, acceleration, and
   density-dependent marks.
 
-### Threaded projection and in-memory inputs in 1.2.1 (unreleased)
+### Faster catalogue projection in 1.2.1 (unreleased)
 
-Set `threads` on `SFCProjection` to use multiple CPU threads per MPI rank.
-The default is one thread. When subsampling a snapshot, sort the selected
-row indices before gathering positions, weights and marks to preserve file
-order. See the [projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
-for a NumPy example and guidance on when this can help.
+Set `threads` in `SFCProjection` to the number of CPU cores allocated per
+MPI rank. The default remains one thread. On a single rank, you can keep
+passing `particle_pos` and `sfc_field` in task dictionaries. Constructors
+copy these inputs locally and skip serialization and broadcast.
 
-With a single MPI rank, including installations without MPI, tasks now
-copy constructor inputs locally and skip the parameter broadcast. Large
-contiguous particle arrays and coefficient grids can use the requested
-threads for the copy. You can keep passing arrays and fields in the
-existing parameter dictionary.
+See the [release notes and benchmark](docs/release_notes.rst) for the
+comparison with 1.2.0, coordinate checks and migration advice. The
+[projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
+explains thread settings and how to retain snapshot order when sampling.
 
 ### Optional spectral 2PCF computation
-
-**Version 1.2.0 was released on 2026-10-20.** The changes below, including
-the 2PCF and 3PCF updates, are collected as changes since 1.1.0 in
-[CHANGELOG.md](CHANGELOG.md). See the
-[release and migration guide](docs/release_notes.rst) for compatibility.
 
 Version 1.2.0 includes an opt-in spectral path with automatic window
 strategies. Add these settings to an existing `Corr_2PCF` task, keeping its
