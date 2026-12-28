@@ -44,6 +44,15 @@ for every configuration.
 - weighted fields, velocity derivatives, Poisson potential, acceleration, and
   density-dependent marks.
 
+### Threaded SFC projection in 1.2.1 (unreleased)
+
+Set `threads` on `SFCProjection` to use multiple CPU threads per MPI rank.
+The default is one thread. Sequential snapshot input already preserves row
+order. If you have shuffled a sample and retained its original row numbers,
+use `snapshot_index` for arrays or `fin.snapshot_index_key` for files.
+The [projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
+explains memory costs, boundary checks and particle readback.
+
 ### Optional spectral 2PCF computation
 
 **Version 1.2.0 was released on 2026-10-20.** The changes below, including

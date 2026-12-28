@@ -87,8 +87,8 @@ Source checkout and development installation
 --------------------------------------------
 
 For an editable installation, use the checkout whose examples you intend to
-run. Version 1.2.0 was released on 2026-10-20 and includes the changes described
-in :doc:`release_notes`. From the repository root, install plotting support with:
+run. See :doc:`release_notes` for the changes in each version.
+From the repository root, install plotting support with:
 
 .. code-block:: bash
 

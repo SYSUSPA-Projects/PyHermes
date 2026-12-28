@@ -11,9 +11,9 @@ the repository's ``CITATION.cff`` file directly.
 Software citation
 -----------------
 
-Please include the version of PyHermes used in the analysis. Version 1.2.0
-was released on 2026-10-20; its version and release date are recorded in
-``CITATION.cff``. For source measurements, also record the commit.
+Please include the version of PyHermes used in the analysis. The example
+below cites the published 1.2.0 release. Use the version and release date
+of your installation. For source measurements, also record the commit.
 
 .. code-block:: bibtex
 
