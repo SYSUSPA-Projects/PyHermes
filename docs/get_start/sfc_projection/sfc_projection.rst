@@ -101,6 +101,69 @@ particle-centred repaint.
 The first call can include Numba compilation. Warm up with matching position
 and weight types before timing repeated projections.
 
+Keeping snapshot order
+----------------------
+
+By default the projector keeps the supplied row order. Reading a snapshot
+sequentially already preserves that order. When drawing a subset, sort
+the selected row numbers before gathering positions, weights and marks.
+
+.. code-block:: python
+
+   import numpy as np
+   from pyhermes.base import SFCProjection
+
+   rng = np.random.default_rng(42)
+   rows = np.sort(rng.choice(len(positions), size=1000, replace=False))
+   task = SFCProjection()
+   task.threads = 4
+   task.particle_pos = positions[rows]
+   task.field_value = mass[rows]
+   field = task.run(save_result=False)
+
+For an already shuffled sample, supply the original row number of each
+current particle. For example, if the current rows came from snapshot
+rows ``[42, 5, 19]``, the projector restores the order ``[5, 19, 42]``.
+
+.. code-block:: python
+
+   task = SFCProjection()
+   task.threads = 4
+   task.prepare_input_fields(particle_pos=shuffled_positions,
+                             catalog_weight=shuffled_weights,
+                             field_value=shuffled_mass,
+                             snapshot_index=original_rows)
+   field = task.run(save_result=False)
+
+Use a one-dimensional non-negative integer array of length N. Indices can
+have gaps. Equal indices retain their relative order. A prepared task stores
+the aligned arrays and consumes the index once. The caller's arrays remain
+unchanged. For MPI, supply large in-memory arrays on rank zero during
+preparation and call the task methods on every rank.
+
+For file input, set ``fin.snapshot_index_key`` to the integer field returned
+by the reader. For example, a NumPy archive with arrays ``pos``, ``row``
+and ``mass`` can use the following configuration.
+
+.. code-block:: yaml
+
+   SFCProjection:
+      fin:
+         path: ./sample.npz
+         format: npz
+         snapshot_index_key: row
+         field_value_key: mass
+      threads: 4
+
+For a multi-file snapshot, use global row numbers across the files.
+Coordinates and ordinary particle IDs do not specify the original order.
+If the mapping is unavailable, leave the option unset. The projection
+still works. Restoring order can improve locality if the source already
+had spatial structure. Sorting and copying shuffled arrays costs time and
+memory, and changing summation order can change the last few digits.
+Already ordered indices skip the sort. Saved companions and file-based
+particle readback follow the same row order as the projection.
+
 Catalogue weights and field values
 ----------------------------------
 

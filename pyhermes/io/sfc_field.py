@@ -15,7 +15,7 @@ from pyhermes.utils.wavelet_grid import (
 
 from .base import HermesData
 from .pickle_compat import read_numpy_pickle, write_numpy_pickle
-from .readers import read_particle_data, resolve_particle_value
+from .readers import read_particle_data, resolve_particle_value, restore_snapshot_order
 
 
 def normalize_weight_normalization(weight_normalization):
@@ -485,10 +485,14 @@ class SFCField(HermesData):
             )
         except Exception:
             func_util.safe_exit(1)
+        key = fin.get("snapshot_index_key")
+        pos, catalog_weight, field_value = restore_snapshot_order(
+            particle_data["pos"], catalog_weight, field_value, None if key is None else particle_data[key]
+        )
         catalog_weight = np.asarray(catalog_weight, dtype=np.float64)
         field_value = np.asarray(field_value, dtype=np.float64)
         return {
-            "pos": particle_data["pos"],
+            "pos": pos,
             "catalog_weight": catalog_weight,
             "normalized_catalog_weight": catalog_weight / float(self.catalog_weight_sum),
             "field_value": field_value,

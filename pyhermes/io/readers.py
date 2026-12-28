@@ -611,7 +611,20 @@ def read_particle_data(path, data_format=None, download=None, **reader_params):
     return FORMAT_READERS[data_format](local_path, **reader_params)
 
 
-# Per-particle scalar selection used by SFCProjection and SFCField.
+# Shared ordering and scalar selection for SFCProjection and SFCField.
+def restore_snapshot_order(pos, catalog_weight, field_value, snapshot_index=None):
+    """Order aligned arrays by original row, preserving repeats and caller data."""
+    if snapshot_index is None:
+        return pos, catalog_weight, field_value
+    rows = np.asarray(snapshot_index)
+    if rows.shape != (len(pos),) or rows.dtype.kind not in "iu" or np.any(rows < 0):
+        raise ValueError("snapshot_index must contain one non-negative integer per particle.")
+    if np.all(rows[:-1] <= rows[1:]):
+        return pos, catalog_weight, field_value
+    order = np.argsort(rows, kind="stable")
+    return pos[order], catalog_weight[order], field_value[order]
+
+
 def resolve_particle_value(particle_data, value_key, label="Particle value", logger=None):
     """Resolve a unit or named one-dimensional particle scalar array."""
     size = int(particle_data["size"])

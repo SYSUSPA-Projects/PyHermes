@@ -34,6 +34,12 @@ SFCProjection
    * - ``phi_resolution``
      - ``1024``
      - Sampling resolution of the tabulated scaling function.
+   * - ``snapshot_index``
+     - ``null``
+     - Original integer row per in-memory particle. Omit to keep input order.
+   * - ``fin.snapshot_index_key``
+     - ``null``
+     - Reader field containing original integer row numbers for file input.
    * - ``weight_normalization``
      - ``catalog``
      - Normalization of ``catalog_weight * field_value``.
