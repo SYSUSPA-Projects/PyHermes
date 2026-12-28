@@ -9,15 +9,16 @@ from pyhermes.io.readers import read_particle_data, resolve_particle_value
 from pyhermes.pipeline import TaskBase
 from pyhermes.utils import func_util
 from pyhermes.utils.wavelet_grid import (
-    project_scaling_grid_numba,
-    project_scaling_slab_numba,
+    project_scaling_grid,
     sample_scaling_function,
 )
 
 
 def _partition_particles_by_x_slab(p_pos, p_wei, scale_factor, J, size):
     size_bit = int(np.log2(size))
-    slab_labels = np.floor(p_pos[:, 0] * scale_factor).astype(np.int64) >> (J - size_bit)
+    # Use the same binary64 cell assignment as the projection kernels.
+    scaled_x = p_pos[:, 0].astype(np.float64, copy=False) * scale_factor
+    slab_labels = np.floor(scaled_x).astype(np.int64) >> (J - size_bit)
     valid = (slab_labels >= 0) & (slab_labels < size)
 
     slab_labels = slab_labels[valid].astype(np.intp, copy=False)
@@ -211,7 +212,8 @@ class SFCProjection(TaskBase):
             os.makedirs(output_dir, exist_ok=True)
         np.savez(
             particle_data_path,
-            pos=np.ascontiguousarray(self.particle_pos, dtype=np.float32),
+            # Repainting the companion must recover the same sampled stencil.
+            pos=np.ascontiguousarray(self.particle_pos),
             catalog_weight=np.ascontiguousarray(self.catalog_weight, dtype=np.float64),
             field_value=np.ascontiguousarray(self.field_value, dtype=np.float64),
         )
@@ -244,7 +246,14 @@ class SFCProjection(TaskBase):
             if self.size != 1 and (self.size & (self.size - 1)) != 0:
                 self.logger.error(f"MPI rank number {self.size} is not a power of two. Please adjust your configuration.")
                 func_util.safe_exit(1)
+            if self.core_width < 1 or not 1 <= self.phi_support <= self.core_width + 1:
+                raise ValueError("Scaling support requires at least phi_support - 1 cells per rank.")
             p_pos, catalog_weight, field_value, source_desc = self._load_particle_input()
+            # Both painters require valid cells. Check before MPI partitioning
+            # so no row can be lost or index past an unchecked Numba array.
+            if p_pos.size and not (np.min(p_pos) >= 0 and
+                                   float(np.max(p_pos)) * self.scale_factor < self.L):
+                raise ValueError("Wrap particle positions into [0, box_size) before projection.")
             self.particle_pos = p_pos
             self.catalog_weight = catalog_weight
             self.field_value = field_value
@@ -314,7 +323,8 @@ class SFCProjection(TaskBase):
             if rank == 0 and self.size == 1:
                 self.logger.info("Single process mode")
                 time_start = time.perf_counter()
-                _epsilon = project_scaling_grid_numba(
+                _epsilon = project_scaling_grid(
+                    threads=self.threads,
                     positions=p_pos,
                     weights=p_wei,
                     phi_array=self.phi_array,
@@ -337,32 +347,33 @@ class SFCProjection(TaskBase):
                 self.logger.info(f"The time for partition data: {time_end - time_start:.4f} sec")
                 p_pos_sub, p_wei_sub = shrink_list[0]
                 for i in range(1, self.size):
-                    comm.send((shrink_list[i][0].shape, shrink_list[i][1].shape[0]), dest=i)
+                    comm.send((shrink_list[i][0].shape, shrink_list[i][0].dtype), dest=i)
                     comm.Send(shrink_list[i][0], dest=i)
                     comm.Send(shrink_list[i][1], dest=i)
                     shrink_list[i] = None
             else:
                 self.particle_count = 0
                 shrink_list = None
-                shape_pos, n_wei = comm.recv(source=0)
-                p_pos_sub = np.empty(shape_pos, dtype=np.float32)
-                p_wei_sub = np.empty(n_wei, dtype=np.float64)
+                shape_pos, pos_dtype = comm.recv(source=0)
+                p_pos_sub = np.empty(shape_pos, dtype=pos_dtype)
+                p_wei_sub = np.empty(shape_pos[0], dtype=np.float64)
                 comm.Recv(p_pos_sub, source=0)
                 comm.Recv(p_wei_sub, source=0)
             if self.size > 1:
                 comm.Barrier()
                 rank == 0 and self.logger.info("Start to calculate scaling coefficient... ")
                 time_start = time.perf_counter()
-                _s_part = project_scaling_slab_numba(
-                    slab_index = rank,
-                    positions  = p_pos_sub,
-                    weights    = p_wei_sub,
-                    phi_array   = self.phi_array,
-                    core_width = self.core_width,
-                    phi_resolution   = self.phi_resolution,
-                    J          = self.J,
-                    box_size    = self.box_size
-                    )
+                _s_part = project_scaling_grid(
+                    positions=p_pos_sub,
+                    weights=p_wei_sub,
+                    phi_array=self.phi_array,
+                    phi_resolution=self.phi_resolution,
+                    J=self.J,
+                    box_size=self.box_size,
+                    threads=self.threads,
+                    slab_index=rank,
+                    core_width=self.core_width,
+                )
                 if rank == 0:
                     _epsilon = np.zeros((self.L, self.L, self.L), dtype=np.float64)
                     _add_slab_to_epsilon(

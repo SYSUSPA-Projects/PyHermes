@@ -74,6 +74,33 @@ File readers are optional. The same task accepts arrays directly:
 Scalar weights and values are broadcast to all particles. Arrays must be
 finite and have one entry per position.
 
+Projection threads and MPI
+--------------------------
+
+Supply finite coordinates in the half-open box ``[0, box_size)``. For
+periodic positions, wrap with ``positions % box_size`` before projecting.
+Choose a power-of-two MPI rank count with at least ``phi_support - 1``
+x cells per rank and set ``NUMBA_NUM_THREADS`` at least as high as the
+requested ``threads`` per rank.
+
+``threads: 1`` uses the serial painter. With more threads a rank assigns
+disjoint output tiles along x to workers. A particle touching two tiles is
+indexed in both, and each tile updates only its own cells in catalogue order.
+The row index uses at most two integers per particle. There is no per-thread
+copy of the coefficient grid. Grids too narrow to split use the serial
+painter. Changing the number of MPI ranks can change the summation order
+when adding slab overlaps, and hence the last few floating-point digits.
+
+The MPI partition and stencil use the same double-precision cell calculation.
+This keeps particles immediately below a slab or box boundary in the correct
+slab. MPI transfers and new particle companion files preserve the input
+coordinate dtype. An older companion rounded to single precision may need
+to be regenerated from the original double-precision input for a matching
+particle-centred repaint.
+
+The first call can include Numba compilation. Warm up with matching position
+and weight types before timing repeated projections.
+
 Catalogue weights and field values
 ----------------------------------
 

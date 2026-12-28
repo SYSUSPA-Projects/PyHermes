@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 import pywt
-from numba import njit, prange
+from numba import get_num_threads, njit, prange, set_num_threads
 
 
 def sample_scaling_function(wavelet_name="db2", level=10):
@@ -89,6 +89,96 @@ def project_scaling_slab_numba(
         positions, weights, phi_array, slab_width, base_x, pad_width,
         phi_resolution, J, box_size
     )
+
+
+@njit(cache=True)
+def _tile_rows(local_x, width, support, tile):
+    """Stable counting sort by destination tile, including the periodic seam."""
+    # Each x stencil runs backwards. It touches at most two tiles because
+    # tile >= support and the periodic grid is divisible by tile. Padded MPI
+    # slabs have no wrap, so their final tile can be shorter.
+    count = (width + tile - 1) // tile
+    offsets = np.zeros(count + 1, np.int64)
+    for x in local_x:
+        first = x // tile
+        last = ((x - support + 1) % width) // tile
+        offsets[first + 1] += 1
+        if last != first:
+            offsets[last + 1] += 1
+    offsets = np.cumsum(offsets)
+    cursor = offsets[:-1].copy()
+    rows = np.empty(offsets[-1], np.int64)
+    for row, x in enumerate(local_x):
+        first = x // tile
+        last = ((x - support + 1) % width) // tile
+        rows[cursor[first]] = row
+        cursor[first] += 1
+        if last != first:
+            rows[cursor[last]] = row
+            cursor[last] += 1
+    return offsets, rows
+
+
+@njit(parallel=True, cache=True)
+def _project_tiles(positions, weights, phi, resolution, size, scale, width, shift, tile):
+    support = len(phi) // resolution
+    cell = np.empty((len(positions), 3), np.int32)
+    frac = np.empty_like(cell)
+    for row in prange(len(positions)):
+        for axis in range(3):
+            u = positions[row, axis] * scale
+            i = math.floor(u)
+            cell[row, axis] = i
+            frac[row, axis] = int((u - i) * resolution)
+        cell[row, 0] += shift
+
+    offsets, rows = _tile_rows(cell[:, 0], width, support, tile)
+    grid = np.zeros((width, size, size), np.float64)
+    # One writer per tile, no reduction. Within each cell the sum is in
+    # catalogue order even for signed marks and coincident particles.
+    for block in prange(len(offsets) - 1):
+        lo = np.int64(block) * tile
+        for idx in range(offsets[block], offsets[block + 1]):
+            row = rows[idx]
+            x0, y0, z0 = cell[row]
+            fx, fy, fz = frac[row]
+            for i in range(support):
+                x = x0 - i
+                if x < 0:
+                    x += width
+                if lo <= x < lo + tile:
+                    wx = weights[row] * phi[i * resolution + fx]
+                    for j in range(support):
+                        wxy = wx * phi[j * resolution + fy]
+                        for k in range(support):
+                            grid[x, y0 - j, z0 - k] += wxy * phi[k * resolution + fz]
+    return grid
+
+
+def project_scaling_grid(positions, weights, phi_array, phi_resolution, J, box_size,
+                         threads, *, slab_index=None, core_width=None):
+    """Dispatch a full periodic grid or one padded MPI slab to its painter."""
+    size = 1 << J
+    support = len(phi_array) // phi_resolution
+    tile = 1 << (support - 1).bit_length()
+    if threads == 1 or tile >= size:
+        if slab_index is None:
+            return project_scaling_grid_numba(
+                positions, weights, phi_array, phi_resolution, J, box_size)
+        return project_scaling_slab_numba(
+            slab_index, positions, weights, phi_array, core_width, phi_resolution, J, box_size)
+
+    width, shift = size, 0
+    if slab_index is not None:
+        pad = support - 1
+        width, shift = core_width + 2 * pad, pad - slab_index * core_width
+    previous = get_num_threads()
+    try:
+        set_num_threads(threads)
+        return _project_tiles(positions, weights, phi_array, phi_resolution, size,
+                              size / box_size, width, shift, tile)
+    finally:
+        set_num_threads(previous)
 
 
 def fourier_power_spectrum(values, k_min, k_max, k_count, phi_resolution):

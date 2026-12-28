@@ -29,8 +29,9 @@ How tasks distribute work
    * - Task
      - Main distribution
    * - ``SFCProjection``
-     - Particles are divided across ranks and reduced into the shared MRA
-       coefficient field.
+     - MPI partitions particles by x slab. Threads own disjoint output
+       tiles within each slab. Rank zero adds the overlaps. See
+       :doc:`projection details </get_start/sfc_projection/sfc_projection>`.
    * - ``Counting``
      - Random evaluation positions are divided among ranks.
    * - ``Corr_2PCF``
