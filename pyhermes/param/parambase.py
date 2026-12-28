@@ -156,9 +156,6 @@ class ParamBase(object):
                         # ↓ Use special info instead of warning ↑
                         self.logger.info(f"Adding customizable window arg: '{full_key}' as '{value}'")
                     default_dict[key] = value
-            elif full_key in {"SFCProjection.snapshot_index", "SFCProjection.fin.snapshot_index_key"}:
-                # An optional array cannot be compared elementwise with the null default.
-                default_dict[key] = value
             elif full_key in REPLACE_KEYS:
                 self.logger.info(f"Using user-provided replacement value for '{full_key}'.")
                 default_dict[key] = copy.deepcopy(value)

@@ -17,11 +17,9 @@
 				"fields": {}
 			},
 			"catalog_weight_key": null,
-			"field_value_key": null,
-			"snapshot_index_key": null
+			"field_value_key": null
 		},
 		"particle_pos": null,
-		"snapshot_index": null,
 		"catalog_weight": null,
 		"field_value": null,
 		"weight_normalization": "catalog",

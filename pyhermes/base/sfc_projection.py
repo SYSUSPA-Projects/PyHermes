@@ -5,11 +5,7 @@ import time
 import numpy as np
 
 from pyhermes.io import SFCField, normalize_weight_normalization
-from pyhermes.io.readers import (
-    read_particle_data,
-    resolve_particle_value,
-    restore_snapshot_order,
-)
+from pyhermes.io.readers import read_particle_data, resolve_particle_value
 from pyhermes.pipeline import TaskBase
 from pyhermes.utils import func_util
 from pyhermes.utils.wavelet_grid import (
@@ -80,7 +76,6 @@ class SFCProjection(TaskBase):
     def format_params(self):
         self.fin = copy.deepcopy(self.task_params['fin'])
         self.particle_pos = self.task_params['particle_pos']
-        self.snapshot_index = self.task_params['snapshot_index']
         self.catalog_weight = self.task_params['catalog_weight']
         self.field_value = self.task_params['field_value']
         self.weight_normalization = normalize_weight_normalization(self.task_params.get("weight_normalization", "catalog"))
@@ -112,7 +107,6 @@ class SFCProjection(TaskBase):
         self.task_params = {
             'fin': copy.deepcopy(self.fin),
             'particle_pos': self.particle_pos,
-            'snapshot_index': self.snapshot_index,
             'catalog_weight': self.catalog_weight,
             'field_value': self.field_value,
             'weight_normalization': self.weight_normalization,
@@ -131,9 +125,6 @@ class SFCProjection(TaskBase):
 
     def _load_particle_input(self):
         if self.particle_pos is not None:
-            if self.fin.get("snapshot_index_key") is not None:
-                raise ValueError("Use snapshot_index with particle_pos, not fin.snapshot_index_key.")
-            snapshot_index = self.snapshot_index
             p_pos = self.particle_pos
             self.particle_count = p_pos.shape[0]
             if self.catalog_weight is None:
@@ -153,8 +144,6 @@ class SFCProjection(TaskBase):
                 self.fin["field_value_key"] = "custom"
             source_desc = "custom particle_pos array"
         else:
-            if self.snapshot_index is not None:
-                raise ValueError("Use fin.snapshot_index_key for file input, or supply particle_pos.")
             input_format = self.fin.get("format", None)
             p_dict_all = read_particle_data(
                 self.fin["path"],
@@ -163,11 +152,6 @@ class SFCProjection(TaskBase):
                 **self.fin.get("reader_params", {}),
             )
             p_pos, self.particle_count = p_dict_all['pos'], p_dict_all['size']
-            key = self.fin.get("snapshot_index_key")
-            # Read the integer field directly. Float32 weights can lose row IDs above 2**24.
-            if key is not None and (not isinstance(key, str) or key not in p_dict_all):
-                raise ValueError(f"fin.snapshot_index_key {key!r} is not a field in the catalogue.")
-            snapshot_index = None if key is None else p_dict_all[key]
             catalog_weight, resolved_catalog_key = resolve_particle_value(
                 p_dict_all,
                 self.fin.get("catalog_weight_key", None),
@@ -207,10 +191,7 @@ class SFCProjection(TaskBase):
                 self.logger.error(f"Wrong input of {name}! Values must all be finite.")
                 func_util.safe_exit(1)
             factors[name] = value.astype(np.float64, copy=False)
-        pos, weight, value = restore_snapshot_order(
-            p_pos, factors["catalog_weight"], factors["field_value"], snapshot_index
-        )
-        return pos, weight, value, source_desc
+        return p_pos, factors["catalog_weight"], factors["field_value"], source_desc
 
     def _resolve_particle_data_path(self):
         if self.particle_data_path:
@@ -239,15 +220,7 @@ class SFCProjection(TaskBase):
         self.particle_data_path = particle_data_path
         self.logger.info(f"Saved particle positions, catalogue weights, and field values to {particle_data_path}")
 
-    def prepare_input_fields(self, particle_pos=None, catalog_weight=None, field_value=None,
-                             fin=None, snapshot_index=None):
-        """Prepare aligned input arrays, optionally restoring their original row order."""
-        if self._fields_prepared and self.fin.get("snapshot_index_key") is not None:
-            # Re-read the original file on explicit preparation, not its already ordered rows.
-            self.particle_pos = None
-        self._fields_prepared = False
-        if snapshot_index is not None:
-            self.snapshot_index = snapshot_index
+    def prepare_input_fields(self, particle_pos=None, catalog_weight=None, field_value=None, fin=None):
         if fin is not None:
             merged_fin = copy.deepcopy(self.fin)
             merged_fin.update(fin)
@@ -281,10 +254,6 @@ class SFCProjection(TaskBase):
             if p_pos.size and not (np.min(p_pos) >= 0 and
                                    float(np.max(p_pos)) * self.scale_factor < self.L):
                 raise ValueError("Wrap particle positions into [0, box_size) before projection.")
-            if self.snapshot_index is not None:
-                # Keep the prepared arrays aligned on subsequent calls.
-                self.task_params.update(particle_pos=p_pos, catalog_weight=catalog_weight,
-                                        field_value=field_value)
             self.particle_pos = p_pos
             self.catalog_weight = catalog_weight
             self.field_value = field_value
@@ -337,8 +306,6 @@ class SFCProjection(TaskBase):
             self.catalog_weight_sq_sum = None
             self.raw_field_weighted_sum = None
             self.field_integral = None
-        # Consume the in-memory index once, including on non-root ranks.
-        self.snapshot_index = self.task_params["snapshot_index"] = None
         self._fields_prepared = True
 
     def run(self, save_result=True, overwrite=False):

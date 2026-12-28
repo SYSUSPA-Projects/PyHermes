@@ -7,9 +7,8 @@
 - Match MPI slab assignment to the projection stencil, validate box coordinates
   and slab width, and preserve coordinate precision during MPI transfer and
   in new particle companions.
-- Keep input order by default. Optionally restore known snapshot rows with
-  `snapshot_index` or `fin.snapshot_index_key`, keeping positions, weights and
-  field values aligned. See the [projection guide](docs/get_start/sfc_projection/sfc_projection.rst).
+- Document how to keep snapshot order when sampling particles with the
+  existing [projection API](docs/get_start/sfc_projection/sfc_projection.rst).
 
 ## 1.2.0 - 2026-10-20
 

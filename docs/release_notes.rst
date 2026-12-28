@@ -10,10 +10,9 @@ projector checks the box bounds and slab width before it writes the grid.
 Wrap periodic input into ``[0, box_size)`` and reduce the number of ranks
 if a slab is too narrow for the chosen wavelet.
 
-Existing catalogues need no new fields. To restore the order of a shuffled
-sample with known source rows, use ``snapshot_index`` for arrays or
-``fin.snapshot_index_key`` for file input. See
-:doc:`SFC projection </get_start/sfc_projection/sfc_projection>` for examples.
+The input API is unchanged. The
+:doc:`projection guide </get_start/sfc_projection/sfc_projection>` shows how
+to preserve snapshot order when drawing a random subset with NumPy.
 
 MPI uses double precision to assign slabs, matching the projection stencil.
 MPI transfers and newly saved companion files preserve the coordinate dtype

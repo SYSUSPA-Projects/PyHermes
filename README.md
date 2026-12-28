@@ -47,11 +47,10 @@ for every configuration.
 ### Threaded SFC projection in 1.2.1 (unreleased)
 
 Set `threads` on `SFCProjection` to use multiple CPU threads per MPI rank.
-The default is one thread. Sequential snapshot input already preserves row
-order. If you have shuffled a sample and retained its original row numbers,
-use `snapshot_index` for arrays or `fin.snapshot_index_key` for files.
-The [projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
-explains memory costs, boundary checks and particle readback.
+The default is one thread. When subsampling a snapshot, sort the selected
+row indices before gathering positions, weights and marks to preserve file
+order. See the [projection guide](docs/get_start/sfc_projection/sfc_projection.rst)
+for a NumPy example and guidance on when this can help.
 
 ### Optional spectral 2PCF computation
 
