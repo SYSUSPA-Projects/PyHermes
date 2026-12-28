@@ -1,7 +1,7 @@
 Release notes and migration
 ===========================
 
-Version 1.2.1 (unreleased)
+Version 1.2.1 (2026-12-29)
 --------------------------
 
 PyHermes 1.2.1 speeds up two stages of a catalogue measurement. It

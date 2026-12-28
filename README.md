@@ -44,7 +44,9 @@ for every configuration.
 - weighted fields, velocity derivatives, Poisson potential, acceleration, and
   density-dependent marks.
 
-### Faster catalogue projection in 1.2.1 (unreleased)
+### Faster catalogue projection in 1.2.1
+
+**Version 1.2.1 was released on 2026-12-29.**
 
 Set `threads` in `SFCProjection` to the number of CPU cores allocated per
 MPI rank. The default remains one thread. On a single rank, you can keep

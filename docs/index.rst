@@ -20,7 +20,7 @@ Newtonian potential, and acceleration.
 `Tutorial notebooks
 <https://github.com/SYSUSPA-Projects/PyHermes/tree/main/examples/notebooks>`_
 
-This documentation covers **1.2.1** (in preparation). See
+This documentation covers **1.2.1**, released on 2026-12-29. See
 :doc:`release_notes` for changes since 1.2.0 and earlier migration notes.
 
 .. figure:: _static/paper/PyHermes-Workflow.png
