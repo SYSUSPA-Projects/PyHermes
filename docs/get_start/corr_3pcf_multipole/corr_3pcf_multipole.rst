@@ -153,6 +153,21 @@ The task records radial-profile diagnostics and can warn when the tabulated
 profile does not reproduce its monopole transfer within the configured
 tolerance.
 
+For double-precision source FFTs with multipole-field disk caching disabled,
+the task evaluates each radial transfer once per squared lattice radius
+:math:`q=n_x^2+n_y^2+n_z^2`. A rank keeps one table per arm and reuses it
+across :math:`m` at fixed profile and :math:`\ell`. The table includes all
+eight alias images. Built-in analytic transfers and interpolated Hankel
+transfers follow the same definitions as in the table above. Reflection
+symmetries of the spherical harmonics allow the task to multiply the source
+FFT directly by the window without allocating a full complex window grid.
+Single-precision source FFTs and runs requesting cached multipole fields
+retain the dense window path.
+
+During input preparation the task also reuses matching built-in Gaussian
+or spherical top-hat endpoint kernels. This reuse leaves each field's
+convolution and normalization independent.
+
 A fixed triangle
 ----------------
 

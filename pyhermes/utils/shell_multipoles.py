@@ -1,4 +1,4 @@
-"""Thin-shell Legendre windows on the periodic, bandwidth-one alias grid."""
+"""Real radial Legendre windows on the periodic, bandwidth-one alias grid."""
 
 import math
 

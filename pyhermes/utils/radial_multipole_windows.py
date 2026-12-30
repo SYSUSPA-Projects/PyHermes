@@ -264,6 +264,51 @@ def calculate_tabulated_radial_multipole_window_array_numba(
     return window_array
 
 
+def _analytic_radial_args(L, box_size, radial_type, len_args, ell):
+    """Choose exactly the same analytic branches for dense and fused windows."""
+    if radial_type == "shell" or (ell == 0 and radial_type in RADIAL_PROFILE_CODES):
+        scaled = {
+            key: float(value) * float(L) / float(box_size)
+            for key, value in len_args.items()
+        }
+        return radial_profile_args(radial_type, scaled)
+    if radial_type == "gaussian_shell" and float(len_args["R_smooth"]) == 0.0:
+        radius = float(len_args["R_shell"]) * float(L) / float(box_size)
+        return radial_profile_args("shell", {"R": radius})
+    return None
+
+
+@njit(parallel=True, cache=True)
+def _analytic_norms(n, code, args, ell):
+    values = np.empty(3 * n * n + 1)
+    for q in prange(values.size):
+        values[q] = _radial_profile(math.sqrt(q) / n, code, args, ell)
+    return values
+
+
+@njit(parallel=True, cache=True)
+def _tabulated_norms(n, grid_to_physical, table, k_max):
+    values = np.empty(3 * n * n + 1)
+    for q in prange(values.size):
+        k = (math.sqrt(q) / n) * grid_to_physical
+        values[q] = _tabulated_radial_value(k, table, k_max)
+    return values
+
+
+def radial_multipole_norms(n, box_size, radial_type, len_args, ell, profile_config):
+    """Sample the existing transfer at squared lattice radii, including aliases."""
+    validate_radial_multipole_profile(radial_type, len_args, ell, profile_config)
+    analytic = _analytic_radial_args(n, box_size, radial_type, len_args, ell)
+    if analytic is not None:
+        code, args = analytic
+        return _analytic_norms(n, code, args, ell)
+    scale = float(n) / float(box_size)
+    k_max, table = build_radial_multipole_table(
+        radial_type, len_args, ell, math.sqrt(3.0) * scale, profile_config=profile_config
+    )
+    return _tabulated_norms(n, scale, table, k_max)
+
+
 def calculate_radial_multipole_window_array(
     L, phi_fourier_power, len_args, radial_type, l, m, *, box_size, profile_config=None
 ):
@@ -273,31 +318,11 @@ def calculate_radial_multipole_window_array(
     l = int(l)
     m = int(m)
 
-    if radial_type == "shell":
-        rescaled_len_args = {
-            key: float(value) * float(L) / float(box_size)
-            for key, value in len_args.items()
-        }
-        radial_profile_code, args = radial_profile_args(radial_type, rescaled_len_args)
+    analytic = _analytic_radial_args(L, box_size, radial_type, len_args, l)
+    if analytic is not None:
+        code, args = analytic
         return calculate_radial_multipole_window_array_numba(
-            L, phi_fourier_power, int(radial_profile_code), args, l, m
-        )
-
-    if l == 0 and radial_type in RADIAL_PROFILE_CODES:
-        rescaled_len_args = {
-            key: float(value) * float(L) / float(box_size)
-            for key, value in len_args.items()
-        }
-        radial_profile_code, args = radial_profile_args(radial_type, rescaled_len_args)
-        return calculate_radial_multipole_window_array_numba(
-            L, phi_fourier_power, int(radial_profile_code), args, l, m
-        )
-
-    if radial_type == "gaussian_shell" and float(len_args["R_smooth"]) == 0.0:
-        rescaled_len_args = {"R": float(len_args["R_shell"]) * float(L) / float(box_size)}
-        radial_profile_code, args = radial_profile_args("shell", rescaled_len_args)
-        return calculate_radial_multipole_window_array_numba(
-            L, phi_fourier_power, int(radial_profile_code), args, l, m
+            L, phi_fourier_power, code, args, l, m
         )
 
     grid_to_physical = float(L) / float(box_size)
