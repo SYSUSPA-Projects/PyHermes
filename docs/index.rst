@@ -94,3 +94,13 @@ notebooks directly in this site, including their saved figures and outputs.
    benchmark
    release_notes
    citing
+
+Acknowledgements
+----------------
+
+We thank `@fastapollo <https://github.com/fastapollo>`_ for a detailed technical
+review of PyHermes and for independently proposing several optimization
+strategies for the 2PCF and 3PCF estimators in
+`Issue #7 <https://github.com/SYSUSPA-Projects/PyHermes/issues/7>`_.
+We particularly appreciate the insightful mathematical discussion of spectral
+reduction, radial aggregation, and tensor contractions.

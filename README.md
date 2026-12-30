@@ -316,3 +316,12 @@ Machine-readable metadata is provided in
 [`CITATION.cff`](https://github.com/SYSUSPA-Projects/PyHermes/blob/main/CITATION.cff);
 complete BibTeX entries are available in the
 [citation guide](https://pyhermes.astroslacker.com/citing.html).
+
+## Acknowledgements
+
+We thank [@fastapollo](https://github.com/fastapollo) for a detailed technical
+review of PyHermes and for independently proposing several optimization
+strategies for the 2PCF and 3PCF estimators in
+[Issue #7](https://github.com/SYSUSPA-Projects/PyHermes/issues/7).
+We particularly appreciate the insightful mathematical discussion of spectral
+reduction, radial aggregation, and tensor contractions.
