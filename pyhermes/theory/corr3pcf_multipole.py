@@ -525,13 +525,42 @@ class Corr_3PCF_Multipole(TaskBase):
         )
         func_util.safe_exit(1)
 
-    def _resolve_window(self, vertex_idx, base_sfc, provided_window):
+    @staticmethod
+    def _endpoint_kernel_key(field, spec):
+        """Only plain isotropic built-ins. Leave custom and pre-built windows alone."""
+        if not isinstance(spec, dict) or spec.get("type") not in ("gaussian", "sphere"):
+            return None
+        if spec.keys() - {"type", "len_args", "other_args", "los_args", "kernel_mode"}:
+            return None
+        for name in ("other_args", "los_args"):
+            value = spec.get(name)
+            if value is not None and (not isinstance(value, dict) or value):
+                return None
+        args = spec.get("len_args")
+        if not isinstance(args, dict) or args.keys() != {"R"}:
+            return None
+        radius = args["R"]
+        if not isinstance(radius, (int, float, np.integer, np.floating)):
+            return None
+        grid = tuple(field.sfc_info[k] for k in SFCField._REQUIRED_ARGV)
+        return grid, spec["type"], type(radius), radius, spec.get("kernel_mode")
+
+    def _resolve_window(self, vertex_idx, base_sfc, provided_window, *, kernel_cache=None):
+        key = None
+        if kernel_cache is not None and vertex_idx in (2, 3):
+            key = self._endpoint_kernel_key(base_sfc, provided_window)
+            if key is not None and key == kernel_cache.get("key"):
+                return kernel_cache["resolved"]
         if isinstance(provided_window, WindowFunc):
             return provided_window, "provided WindowFunc instance"
         if isinstance(provided_window, dict):
-            return WindowFunc(provided_window, base_sfc.sfc_info, threads=self.threads), (
-                f"provided window dict | {func_util.describe_window_action(provided_window)}"
+            resolved = (
+                WindowFunc(provided_window, base_sfc.sfc_info, threads=self.threads),
+                f"provided window dict | {func_util.describe_window_action(provided_window)}",
             )
+            if key is not None:
+                kernel_cache.update(key=key, resolved=resolved)
+            return resolved
         if provided_window is not None:
             self.logger.error(
                 f"Unsupported window input for vertex {vertex_idx}. Expected dict, WindowFunc, or None, got {type(provided_window)}."
@@ -896,6 +925,10 @@ class Corr_3PCF_Multipole(TaskBase):
             self.logger.info(f"Shared required parameters | {shared_required_text}")
             self.logger.info(f"Shared density | rho={self.rho:.6g}")
 
+            # At most one lazy kernel per preparation. Convolution writes to
+            # the field spectrum, so distinct catalogues can share the kernel
+            # without sharing their smoothed values or normalization.
+            endpoint_cache = {}
             normalized_data_fields = {}
             if needs_data:
                 for i, base_sfc, source_desc, win in data_vertices:
@@ -904,7 +937,7 @@ class Corr_3PCF_Multipole(TaskBase):
                     if self.summation_method == "particle" and i == 1:
                         self._particle_sum_sources["data"] = prepare_particle_catalog(base_sfc)
                     self.rho_vertices[i - 1] = self._field_mean_density(base_sfc)
-                    window_obj, window_desc = self._resolve_window(i, base_sfc, win)
+                    window_obj, window_desc = self._resolve_window(i, base_sfc, win, kernel_cache=endpoint_cache)
                     if window_obj is not None:
                         final_sfc = base_sfc @ window_obj
                     else:
@@ -923,7 +956,7 @@ class Corr_3PCF_Multipole(TaskBase):
                     if isinstance(base_random, str) and base_random == "uniform":
                         reference_field = normalized_data_fields.get(i, self.reference_sfc)
                         vertex_rho = float(self.rho_vertices[i - 1])
-                        window_obj, _ = self._resolve_window(i, reference_field, win)
+                        window_obj, _ = self._resolve_window(i, reference_field, win, kernel_cache=endpoint_cache)
                         uniform_random, uniform_desc = self._uniform_random_after_window(
                             reference_field, vertex_rho, window_obj, i
                         )
@@ -937,7 +970,7 @@ class Corr_3PCF_Multipole(TaskBase):
                     base_random = self._field_in_task_normalization(base_random)
                     if self.summation_method == "particle" and i == 1:
                         self._particle_sum_sources["random"] = prepare_particle_catalog(base_random)
-                    window_obj, window_desc = self._resolve_window(i, base_random, win)
+                    window_obj, window_desc = self._resolve_window(i, base_random, win, kernel_cache=endpoint_cache)
                     if window_obj is not None:
                         final_random = base_random @ window_obj
                     else:
