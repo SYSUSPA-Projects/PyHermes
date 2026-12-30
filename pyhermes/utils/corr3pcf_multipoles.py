@@ -15,6 +15,8 @@ from scipy.fft import fftn, ifftn
 
 from pyhermes.io.window import WindowFunc
 from pyhermes.utils.corr3pcf_particle import compute_particle_summand
+from pyhermes.utils.radial_profiles import validate_radial_profile_request
+from pyhermes.utils.shell_multipoles import multiply_shell_octant, shell_radial_table
 from pyhermes.utils.wavelet_grid import fourier_power_spectrum
 from pyhermes.utils.window_params import serialize_window_params
 
@@ -410,6 +412,21 @@ def _prepare_legendre_convolution_context(field):
     }
 
 
+def _shell_product(window, source, product, context, ell, m):
+    """Apply a thin shell with no full-size window or per-mode interpolation."""
+    validate_radial_profile_request("shell", window.len_args)
+    n = window.L
+    radius = float(window.len_args["R"]) * n / float(window.box_size)
+    # One table per arm, reused across m; bounded by O(n^2) per context.
+    key = (n, radius, ell)
+    if context.get("shell_key") != key:
+        context["shell_radial"] = shell_radial_table(n, radius, ell)
+        context["shell_key"] = key
+    multiply_shell_octant(
+        source, product, window.phi_fourier_power, context["shell_radial"], ell, m,
+    )
+
+
 def _stream_convolution_fields(
     field,
     binning_window,
@@ -459,8 +476,19 @@ def _stream_convolution_fields(
                 conv_context["source_fft"] = None
             if conv_context.get("source_fft") is None:
                 conv_context["source_fft"] = fftn(field.epsilon, workers=threads)
-            product = np.empty_like(conv_context["source_fft"])
-            np.multiply(conv_context["source_fft"], window.as_array(), out=product)
+            source_fft = conv_context["source_fft"]
+            product = np.empty_like(source_fft)
+            if (
+                window.other_args["radial_type"] == "shell"
+                and not cache_multipole_fields
+                and source_fft.dtype == np.complex128
+                and source_fft.shape == (window.L,) * 3
+                and window.phi_fourier_power.shape == (window.L + 1,)
+                and 0 <= abs(m) <= l
+            ):
+                _shell_product(window, source_fft, product, conv_context, int(l), int(m))
+            else:
+                np.multiply(source_fft, window.as_array(), out=product)
             # PocketFFT may use a different single-precision algorithm in place.
             # Match ordinary convolution for complex64; retain the established
             # in-place complex128 production path and its memory footprint.
