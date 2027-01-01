@@ -20,7 +20,7 @@ Newtonian potential, and acceleration.
 `Tutorial notebooks
 <https://github.com/SYSUSPA-Projects/PyHermes/tree/main/examples/notebooks>`_
 
-This documentation covers **1.2.2** (in preparation). See
+This documentation covers **1.2.2**, released on 2027-01-01. See
 :doc:`release_notes` for the 3PCF multipole benchmarks and earlier migration notes.
 
 .. figure:: _static/paper/PyHermes-Workflow.png

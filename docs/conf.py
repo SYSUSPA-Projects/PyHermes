@@ -19,7 +19,7 @@ os.environ['PATH'] = _pandoc_dir + os.pathsep + os.environ.get('PATH', '')
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = 'PyHermes'
-copyright = '2026, PyHermes Team'
+copyright = '2026–2027, PyHermes Team'
 author = 'PyHermes Team'
 release = pyhermes.__version__
 

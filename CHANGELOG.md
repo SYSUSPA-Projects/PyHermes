@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.2 - Unreleased
+## 1.2.2 - 2027-01-01
 
 ### Faster isotropic 3PCF multipoles
 

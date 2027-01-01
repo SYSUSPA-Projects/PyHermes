@@ -44,7 +44,9 @@ for every configuration.
 - weighted fields, velocity derivatives, Poisson potential, acceleration, and
   density-dependent marks.
 
-### Faster 3PCF multipoles in 1.2.2 (unreleased)
+### Faster 3PCF multipoles in 1.2.2
+
+**Version 1.2.2 was released on 2027-01-01.**
 
 `Corr_3PCF_Multipole` now reuses radial transfers across harmonic orders
 `m` and applies each window directly to the Fourier coefficients. This

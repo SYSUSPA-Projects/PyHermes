@@ -13,6 +13,7 @@ authors:
     family-names: Luan
   - name: collaborators
 version: 1.2.2
+date-released: '2027-01-01'
 repository-code: https://github.com/SYSUSPA-Projects/PyHermes
 url: https://pyhermes.astroslacker.com
 license: MIT

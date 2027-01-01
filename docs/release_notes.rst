@@ -1,7 +1,7 @@
 Release notes and migration
 ===========================
 
-Version 1.2.2 (unreleased)
+Version 1.2.2 (2027-01-01)
 --------------------------
 
 Faster isotropic 3PCF multipoles

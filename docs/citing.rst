@@ -12,17 +12,17 @@ Software citation
 -----------------
 
 Please include the version of PyHermes used in the analysis. The example
-below cites the published 1.2.1 release. Use the version and release date
+below cites the published 1.2.2 release. Use the version and release date
 of your installation. For source measurements, also record the commit.
 
 .. code-block:: bibtex
 
-   @software{pyhermes_software_2026,
+   @software{pyhermes_software_2027,
      author  = {Long-Long Feng and Tengpeng Xu and Tian-Cheng Luan and collaborators},
      title   = {PyHermes: High-performance multiresolution cosmic statistics in Python},
-     year    = {2026},
-     date    = {2026-12-29},
-     version = {1.2.1},
+     year    = {2027},
+     date    = {2027-01-01},
+     version = {1.2.2},
      url     = {https://github.com/SYSUSPA-Projects/PyHermes}
    }
 
