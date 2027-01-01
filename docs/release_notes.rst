@@ -48,9 +48,12 @@ used an RTX 4090 for the final summation. Each version ran once at each
 point, with the two versions on the same node for each comparison.
 
 .. figure:: _static/paper/PyHermes_1.2.2_Fig18.png
-   :alt: Main-loop times and peak host memory for grid CPU, grid CPU with GPU summation and particle CPU at five resolution and multipole settings.
+   :alt: Figure 18. Main-loop time and peak host memory for three 3PCF methods. The upper grey bars show v1.2.1 and the lower teal bars show the v1.2.2 optimizations.
    :width: 100%
 
+   Each pair compares v1.2.1 (upper grey bar) with the v1.2.2
+   optimizations (lower teal bar, commit ``36858c1``). Hatching marks
+   time spent on the final summation in the left panel.
    Speedups relative to the 1.2.1 rerun range from 1.64 to 1.94 for
    grid CPU, 1.43 to 1.88 for grid CPU with GPU summation, and 3.64 to
    5.47 for particle CPU. Timing excludes setup and I/O. Slurm batch

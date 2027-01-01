@@ -60,6 +60,13 @@ See the [benchmark and timing definitions](docs/release_notes.rst) and
 [3PCF multipole guide](docs/get_start/corr_3pcf_multipole/corr_3pcf_multipole.rst)
 for the tested configurations and other radial profiles.
 
+Figure 18 compares main-loop time and peak host memory on 96 physical
+cores. In each pair, the upper grey bar shows v1.2.1 and the lower teal
+bar shows the v1.2.2 optimizations measured at [`36858c1`](https://github.com/SYSUSPA-Projects/PyHermes/commit/36858c1).
+Hatching marks the time spent on the final summation.
+
+![Figure 18. PyHermes v1.2.1 and v1.2.2 main-loop time and peak host memory for three 3PCF methods](docs/_static/paper/PyHermes_1.2.2_Fig18.png)
+
 ### Faster catalogue projection in 1.2.1
 
 **Version 1.2.1 was released on 2026-12-29.**
