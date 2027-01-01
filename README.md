@@ -44,6 +44,20 @@ for every configuration.
 - weighted fields, velocity derivatives, Poisson potential, acceleration, and
   density-dependent marks.
 
+### Faster 3PCF multipoles in 1.2.2 (unreleased)
+
+`Corr_3PCF_Multipole` now reuses radial transfers across harmonic orders
+`m` and applies each window directly to the Fourier coefficients. This
+runs automatically with double-precision source FFTs and the default
+`cache_multipole_fields=False`. Existing YAML files and Python calls
+continue to work.
+
+On the Figure 20 halo sample, median end-to-end time for CPU particle
+summation fell from 54.41 s to 27.53 s with the thin-shell optimization.
+See the [benchmark and timing definitions](docs/release_notes.rst) and
+[3PCF multipole guide](docs/get_start/corr_3pcf_multipole/corr_3pcf_multipole.rst)
+for the tested configurations and other radial profiles.
+
 ### Faster catalogue projection in 1.2.1
 
 **Version 1.2.1 was released on 2026-12-29.**

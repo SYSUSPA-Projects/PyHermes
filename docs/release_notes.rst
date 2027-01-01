@@ -1,6 +1,95 @@
 Release notes and migration
 ===========================
 
+Version 1.2.2 (unreleased)
+--------------------------
+
+Faster isotropic 3PCF multipoles
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Existing ``Corr_3PCF_Multipole`` tasks use the faster window calculation
+automatically when the source FFT has double precision and
+``cache_multipole_fields=False`` (the default). Both grid and particle
+summation benefit. Single-precision source FFTs and runs with disk
+caching of multipole fields retain the dense calculation. Existing SFC
+fields and valid measurements can be reused.
+
+For each arm and degree :math:`\ell`, the task tabulates the radial
+transfer once per squared lattice radius and reuses it across orders
+:math:`m`. It evaluates the harmonic window in one octant, reflects the
+window and multiplies each Fourier coefficient at its own grid point.
+This preserves all eight alias contributions and avoids a full complex
+window array. The radial table holds :math:`3N^2+1` double-precision
+values for a grid of side :math:`N=2^J`. It takes about 1.5 MiB per arm
+at :math:`J=8` and 6 MiB at :math:`J=9`.
+
+Matching built-in Gaussian or spherical top-hat kernels at the second
+and third vertices can also be reused during input preparation. Each
+field retains its own convolution and normalization. The
+:doc:`multipole guide </get_start/corr_3pcf_multipole/corr_3pcf_multipole>`
+describes the supported profiles. The radial integration, estimator
+normalizations and public settings are unchanged.
+
+Thin-shell benchmarks
+~~~~~~~~~~~~~~~~~~~~~
+
+We compared 1.2.1 with the thin-shell and endpoint optimizations in
+commit ``36858c1``, before extending the same approach to other radial
+profiles. The input was the Quijote fiducial 8000 halo catalogue at
+redshift zero (406,728 equal-weight haloes). We used ``db2``, thin shells
+at :math:`(20,40)\,h^{-1}\mathrm{Mpc}` and spherical top hats of radius
+:math:`5\,h^{-1}\mathrm{Mpc}` at the endpoints. The central vertex had
+no extra smoothing.
+
+**Main loop, Figure 18 configurations.** Each measurement used 96 physical
+CPU cores, with 24 MPI ranks and four threads per rank at :math:`J=8`
+and 12 ranks and eight threads at :math:`J=9`. The hybrid grid method
+used an RTX 4090 for the final summation. Each version ran once at each
+point, with the two versions on the same node for each comparison.
+
+.. figure:: _static/paper/PyHermes_1.2.2_Fig18.png
+   :alt: Main-loop times and peak host memory for grid CPU, grid CPU with GPU summation and particle CPU at five resolution and multipole settings.
+   :width: 100%
+
+   Speedups relative to the 1.2.1 rerun range from 1.64 to 1.94 for
+   grid CPU, 1.43 to 1.88 for grid CPU with GPU summation, and 3.64 to
+   5.47 for particle CPU. Timing excludes setup and I/O. Slurm batch
+   MaxRSS measures host memory and excludes GPU memory.
+
+The largest absolute change in a multipole coefficient across the 15
+matched comparisons was :math:`1.91\times10^{-17}`. Each comparison
+uses the same summation method and grid resolution in both versions.
+
+**End to end, Figure 20 configuration.** For :math:`J=8` and
+:math:`\ell=0,\ldots,7`, we used eight MPI ranks with eight threads
+each. The table gives medians of three runs per version, including
+startup, reading the inputs, preparation, measurement and output.
+Speedups are ratios of the medians. Warm-up and queue time are excluded.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Summation
+     - 1.2.1
+     - Optimized
+     - Speedup
+   * - Grid CPU
+     - 90.07 s
+     - 64.76 s
+     - 1.39×
+   * - Grid CPU + GPU
+     - 62.33 s
+     - 38.06 s
+     - 1.64×
+   * - Particle CPU
+     - 54.41 s
+     - 27.53 s
+     - 1.98×
+
+These timings depend on hardware, workload and execution layout.
+For broad radial profiles, preparing and checking the Hankel tables
+can still account for much of the total runtime.
+
 Version 1.2.1 (2026-12-29)
 --------------------------
 

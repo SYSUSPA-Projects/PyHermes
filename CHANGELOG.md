@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.2 - Unreleased
+
+### Faster isotropic 3PCF multipoles
+
+- Reuse radial transfer values at equal squared lattice radii across
+  harmonic orders `m` at fixed degree `l`. This covers thin, thick and
+  Gaussian shells, spherical top hats, Gaussians and custom real-space
+  and Fourier-space radial profiles.
+- Evaluate the harmonic window in one octant and apply its reflections
+  directly to the source FFT. Keep all eight alias contributions and
+  avoid allocating a full complex window for each order.
+- Reuse matching built-in Gaussian or spherical top-hat kernels at the
+  second and third vertices during input preparation. Convolve and
+  normalize each field separately.
+- Preserve the estimators, defaults, configuration files and disk cache
+  format. Single-precision source FFTs and runs with multipole-field
+  caching enabled keep the dense window implementation.
+
+See the [release notes](docs/release_notes.rst) for numerical checks
+and separate main-loop and end-to-end timings.
+
 ## 1.2.1 - 2026-12-29
 
 ### Faster projection and task setup
